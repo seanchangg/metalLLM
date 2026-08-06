@@ -2,7 +2,7 @@
 
 A from-scratch GPT-style LLM **training** framework written in C++ and Metal Shading Language — no PyTorch, no MLX, no MPSGraph. Every kernel in the forward pass, backward pass, and optimizer is hand-written, and the entire training step (forward → backward → Adam) runs on the GPU. The host only uploads the batch and reads back the loss each iteration.
 
-It trains a character-level transformer on `drake_lyrics.txt` (included) and reaches **~13 ms/iter on an M4 MacBook Air** at the default config below — faster than an equivalent PyTorch model on MPS (eager *and* `torch.compile`) at every size tested (see [Performance](#performance)).
+It trains a character-level transformer on `drake_lyrics.txt` (included) and reaches **~13 ms/iter on an M4 MacBook Air** at the default config below. Against architecturally identical twins it **matches Apple's MLX** (within ±20% at every size tested) and runs **1.9–4.0× faster than PyTorch on MPS**, in both eager and compiled modes — see [Performance](#performance).
 
 ## Model architecture
 
@@ -99,15 +99,62 @@ cd build && ./metalLLM   # expects drake_lyrics.txt in the working directory
 
 CMake compiles every sibling `.metal` file to AIR via `xcrun metal` and links them into `default.metallib`, which the binary loads as the default library at startup.
 
+Model dims are CMake cache variables, so no source edits are needed to change them (`N_EMBED` reaches both the C++ and the shaders from the one variable):
+
+```sh
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DBLOCK_SIZE=128 -DN_EMBED=256 -DMAX_ITERS=100
+```
+
+Defaults are `BLOCK_SIZE=256`, `N_EMBED=384`, `MAX_ITERS=1000`. `N_EMBED` must be a multiple of 64.
+
 Training prints one line per iteration:
 
 ```
-iter 42 | loss 2.13 | 23 ms
+iter 42 | loss 2.13 | 12.85 ms
 ```
 
 ### Performance
 
-Benchmarked on an M4 MacBook Air (16 GB) against an architecturally identical PyTorch model on MPS (PyTorch 2.9.1, bf16, `F.scaled_dot_product_attention`, Adam, batch = 1 sequence, per-iter `loss.item()` sync), in both eager mode and with `torch.compile`. Times are the mean full training iteration (forward + backward + Adam step) at steady state (iters 11–45 for metalLLM/eager, iters 41–75 for compiled so all compilation is excluded):
+Benchmarked on an M4 MacBook Air (16 GB, macOS 26.3) against two architecturally identical twins: **Apple's MLX** (0.32.0) and **PyTorch on MPS** (2.9.1), each in eager and compiled modes. Both twins match this implementation exactly — char vocab padded to a multiple of 64, learned positional embeddings, 6 pre-LN blocks (causal MHA with head_size 64, 2× ReLU MLP, no biases anywhere), final LN + untied output projection, batch = 1 sequence, Adam(3e-3, 0.9/0.999, 1e-8), bf16. They are included as [`bench_mlx.py`](bench_mlx.py) and [`bench_torch.py`](bench_torch.py) — run from a directory containing `drake_lyrics.txt`:
+
+```sh
+python3 bench_mlx.py   256 384            # BLOCK_SIZE N_EMBED, eager
+python3 bench_mlx.py   256 384 compile    # with mx.compile
+python3 bench_torch.py 256 384            # eager
+python3 bench_torch.py 256 384 compile    # with torch.compile
+```
+
+metalLLM needs no separate harness — the training loop already prints per-iter times. Set the dims at configure time (they reach `main.cpp` *and* the shaders from one variable, see the note below):
+
+```sh
+cmake -S . -B build -DBLOCK_SIZE=256 -DN_EMBED=384 -DMAX_ITERS=100 && cmake --build build
+```
+
+All three sync three times per iteration, so dispatch overhead is counted the same way everywhere: metalLLM commits and waits on one command buffer per phase, PyTorch syncs on `loss.item()` / `torch.mps.synchronize()`, and MLX — which is lazy — has its phase boundaries forced explicitly (`mx.eval(loss)` evaluates only the forward subgraph, `mx.eval(grads)` then runs the backward off the cached forward, `mx.eval(params, opt.state)` forces the update).
+
+Times are the **median** full training iteration (forward + backward + Adam step) at steady state — iters 11+ for eager/metalLLM, 41+ for compiled so all compilation is excluded — pooled across 3 rounds of 100 iterations. Median rather than mean because the logs carry occasional 40–90 ms OS-scheduler spikes that skew a mean but not a median. The variant order was rotated every round and every config, so no implementation systematically occupied the hot slot on this fanless machine:
+
+| `BLOCK_SIZE` | `N_EMBED` | metalLLM | MLX eager | MLX compiled | PyTorch eager | PyTorch compiled | vs MLX eager | vs PyTorch eager |
+|---|---|---|---|---|---|---|---|---|
+| 64  | 128 | 3.6 ms | 3.5 ms | 5.0 ms | 12.0 ms | 10.1 ms | 0.97× | 3.37× |
+| 64  | 256 | 4.4 ms | 4.2 ms | 6.9 ms | 16.8 ms | 21.8 ms | 0.95× | 3.83× |
+| 128 | 128 | 3.2 ms | 3.8 ms | 7.2 ms | 12.7 ms | 11.8 ms | 1.18× | 3.92× |
+| 128 | 256 | 5.0 ms | 4.9 ms | 4.8 ms | 12.4 ms | 16.0 ms | 0.98× | 2.49× |
+| 256 | 128 | 4.0 ms | 4.7 ms | 4.8 ms | 15.8 ms | 19.2 ms | 1.18× | 3.95× |
+| 256 | 256 | 6.4 ms | 6.6 ms | 8.0 ms | 12.2 ms | 22.5 ms | 1.04× | 1.91× |
+
+**metalLLM is level with MLX.** Across all six configs it lands within ±20% — ahead by ~1.18× at `N_EMBED` = 128, tied at 256. MLX is Apple's own array framework with hand-tuned kernels and a fused lazy graph, so parity with hand-written shaders is the meaningful result; there is no headroom being left on the table by going raw Metal, and none obviously left to gain either. Against PyTorch eager both are 1.9–4.0× faster, with the widest margins on small/wide configs where PyTorch's per-op dispatch overhead dominates.
+
+Neither compiler helps. `mx.compile` is slower than MLX eager in 5 of 6 configs, and `torch.compile` (Inductor's experimental MPS backend) is slower than PyTorch eager in 4 of 6. At these sizes the tuned library kernels that eager mode dispatches beat the generated ones, and there is not enough per-op overhead left to fuse away to pay for it.
+
+**Caveats.** At these sizes all implementations are substantially launch-bound, which is why times don't scale linearly with dimensions. More importantly, the two *compiled* columns are much less reproducible than the rest: round-to-round spread reached 110% for MLX compiled and 49% for PyTorch compiled, versus ≤8% for metalLLM and MLX eager. This is thermal, not warmup — the runs are flat from iteration 1 at whichever level they land on, and a run's speed depends on how hot the chip already was when it started (`torch.compile` at 64 × 256 ramps 10.5 → 22 ms within a single round and stays there). The compiled paths draw enough sustained GPU load to throttle a fanless Air. Treat the two eager columns as measured and the compiled ones as indicative. On least-throttled numbers (best of the 3 rounds) the ordering is unchanged: metalLLM 3.0–6.4 ms, MLX eager 3.4–6.6 ms, PyTorch eager 10.2–16.2 ms.
+
+Power source matters for the same reason: on battery, macOS drops GPU clocks and the Metal loop — nearly all GPU work — slows up to ~2× while PyTorch's CPU-dispatch-heavy loop barely changes, enough to flip the closest configs. Benchmark plugged in.
+
+<details>
+<summary>Earlier PyTorch-only measurements (superseded)</summary>
+
+The table below predates the methodology above (means over a single unrotated run, whole-millisecond timer resolution on the metalLLM column). It is kept because it covers `N_EMBED` 384 and 512, which the sweep above does not. Its PyTorch numbers do not fully reproduce under the rotated methodology — 64 × 256 eager measures 16.8 ms above versus 10.2 ms here — while its metalLLM numbers do, so the two tables should not be read together.
 
 | `BLOCK_SIZE` | `N_EMBED` | metalLLM | PyTorch eager | PyTorch compiled | vs eager | vs compiled |
 |---|---|---|---|---|---|---|
@@ -121,14 +168,15 @@ Benchmarked on an M4 MacBook Air (16 GB) against an architecturally identical Py
 | 256 | 384 | 13.4 ms | 14.0 ms | 20.1 ms | 1.04× | 1.50× |
 | 256 | 512 | 14.7 ms | 21.3 ms | 32.5 ms | 1.45× | 2.21× |
 
-metalLLM is faster in every configuration against both modes — 1.0–2.4× vs eager, 1.2–2.6× vs compiled. `torch.compile` (Inductor's experimental MPS backend) only helps PyTorch on the smallest shapes, where fusing away per-op dispatch overhead matters most; at larger shapes its generated Metal kernels lose to the tuned MPS matmul/SDPA kernels that eager mode calls, and it ends up *slower* than eager. Caveats: the training loop's timer prints whole milliseconds (~±0.5 ms quantization on the metalLLM numbers), and at these sizes all implementations are substantially launch-bound, which is why times don't scale linearly with dimensions. The widest margins are on small/wide configs where PyTorch's per-op dispatch overhead dominates.
+</details>
 
-Note for non-default dims: `N_EMBED` is compiled into the shaders as well as `main.cpp` (`linear.metal` and `mlp.metal` bake it into `matmul2d` descriptors), so changing it requires updating those two constants to match and rebuilding — a mismatch silently leaves gradient tails unwritten and NaNs the loss.
+Note for non-default dims: `N_EMBED` is compiled into the shaders as well as `main.cpp` (`linear.metal` and `mlp.metal` bake it into `matmul2d` descriptors). Both now read it from the single `-DN_EMBED=` CMake variable, which is passed to the C++ compile and to `xcrun metal`, so they can no longer drift apart — a mismatch used to silently leave gradient tails unwritten and NaN the loss. `N_EMBED` must be a multiple of 64 (`N_HEADS` derives as `N_EMBED / 64`).
 
 ## Repo layout notes
 
 - `model.h` — the whole host-side model: buffer allocation, pipeline setup, and the `forward()` / `backward()` / `step()` encoders. Depends on structs in `main.cpp`, so it's included after them.
 - `main.cpp` — kernel param structs, weight init (GPT-2-style: 0.02 std, residual projections scaled by 1/√(2·N_LAYERS)), char tokenizer plumbing, training loop.
+- `bench_torch.py`, `bench_mlx.py` — the architecturally identical PyTorch and MLX models used for the benchmark table above. Both take `BLOCK_SIZE N_EMBED [compile]` and print in the same per-iter format as the training loop.
 - `apple-fb-repro/` — a self-contained repro filed with Apple Feedback: `flashAttentionForward` is miscompiled by the Metal compiler at default optimization (row 0 of a causal head must equal V row 0; it doesn't) but passes when the metallib is compiled with `-O0`.
 
 ## References
