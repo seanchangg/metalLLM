@@ -11,7 +11,10 @@ struct LinearParams {
 };
 
 constant uint TILE_M = 64;
-constant uint N_EMBED = 384; //descriptor m/n must be compile-time; p.N (the vocab) stays runtime and is only ever a reduction/loop bound
+#ifndef N_EMBED_CFG
+#define N_EMBED_CFG 384
+#endif
+constant uint N_EMBED = N_EMBED_CFG; //descriptor m/n must be compile-time; p.N (the vocab) stays runtime and is only ever a reduction/loop bound
 
 kernel void linearForward (
     device bfloat* x [[buffer(0)]],

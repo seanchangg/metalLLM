@@ -1,0 +1,4 @@
+power:  -InternalBattery-0 (id=22544483)	35%; AC attached; not char
+mlx_new 0.32.4
+mlx_old 0.32.0
+torch 2.9.1

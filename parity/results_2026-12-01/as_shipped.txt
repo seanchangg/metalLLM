@@ -1,0 +1,59 @@
+dump: parity_out
+config: BLOCK_SIZE 256, N_EMBED 384, vocab 128, 6 layers, 7284480 parameters, 100 steps, torch 2.9.1
+
+== Part A. One step: loss and gradients (reference: PyTorch fp32 autograd, CPU) ==
+loss      metalLLM 5.157403   PyTorch 5.157174   difference 2.29e-04   largest per-row difference 7.23e-03
+gradient  all tensors: relative error 0.6973, cosine 0.717505
+          yardstick: the reference gradient rounded to bf16 has relative error 0.0017
+
+tensor kind   worst rel err  lowest cosine  |grad| ratio   (worst over the 6 layers)
+embed                1.0010       0.207774        0.4203
+pos                  1.0079       0.183866        0.4067
+ln1_gamma            1.0188       0.172841        0.4331
+ln1_beta             0.9875       0.246898        0.4367
+qw                   1.0170       0.138836        0.3702
+kw                   1.0140       0.147277        0.3705
+vw                   0.9869       0.239072        0.4156
+proj                 1.0162       0.163149        0.4066
+ln2_gamma            1.0853      -0.003071        0.4803
+ln2_beta             1.0889       0.023159        0.5515
+mlp_up               1.0666       0.025627        0.5215
+mlp_down             0.8287       0.561743        0.6089
+lnf_gamma            0.0029       0.999996        0.9997
+lnf_beta             0.0019       0.999998        0.9993
+out_proj             0.0030       0.999996        0.9996
+
+== Part B. The Adam step alone: metalLLM's gradients replayed through each optimizer ==
+float -> bfloat store on the GPU: m after step 1 equals the nearest-even model on 100.000% of elements (the other model: 65.550%)
+
+error of metalLLM's weight change (master - initial) against each model, as ||difference|| / ||model change||
+ step    torch.optim.Adam fp32   MetalStep source, fp32 m,v   MetalStep source, bf16 m,v
+    1                  0.77737                      0.00000                      0.00000
+   10                  0.76744                      0.00216                      0.00031
+  100                  0.86173                      0.00475                      0.00066
+step 1: metalLLM's weight change is 0.472 times the size of PyTorch's. 81.2% of the gradient elements are below 3.16e-03, where eps is the larger term under the root (median |g| 2.07e-04)
+
+the second moment v: metalLLM's stored bf16 value divided by the fp32 value from the same gradients
+ step  median ratio   10th pct   90th pct   equal to bf16 model
+    1        0.9998     0.9977     1.0021               100.00%
+   10        1.0068     0.9986     1.0103               100.00%
+  100        1.0478     1.0004     1.1021                99.98%
+
+== Part C. 100 free steps from the same weights on the same batches ==
+loss per step
+ step          metalLLM      PyTorch fp32      PyTorch fp64  PyTorch bf16 MPS
+    1            5.1574            5.1572            5.1572            5.1568
+    2            3.9549            3.9438            3.9439            3.9440
+    5            3.3284            3.2982            3.2982            3.2960
+   10            3.5030            3.4829            3.4829            3.4806
+   20            3.6063            3.5177            3.5177            3.5181
+   50            3.4344            3.1938            3.1827            3.1968
+  100            3.0608            3.0304            3.0027            2.9695
+last 20 mean    2.9674            2.9157            2.8952            2.8694
+mean |loss - PyTorch fp32 loss| over all steps: metalLLM 0.1216, PyTorch fp64 0.0155, PyTorch bf16 MPS 0.0223
+
+weight change (weights - initial) against the PyTorch fp32 run
+ step           metalLLM rel err    cosine       PyTorch fp64 rel err    cosine   PyTorch bf16 MPS rel err    cosine
+    1                     0.9231   0.38833                     0.0002   1.00000                     0.1907   0.98175
+   10                     0.9189   0.39801                     0.0016   1.00000                     0.1594   0.98725
+  100                     0.9634   0.28383                     0.6473   0.79277                     0.7115   0.74199

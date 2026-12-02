@@ -1,0 +1,5 @@
+iter 1 | loss 4.8675 | fwd 537.97 | bwd 1904.56 | opt 10.01 | 2452.54 ms
+iter 2 | loss 3.9560 | fwd 525.08 | bwd 1900.12 | opt 7.90 | 2433.10 ms
+iter 3 | loss 4.7976 | fwd 526.07 | bwd 1903.92 | opt 7.98 | 2437.97 ms
+iter 4 | loss 5.2549 | fwd 527.54 | bwd 1910.70 | opt 7.99 | 2446.23 ms
+iter 5 | loss 4.6853 | fwd 528.19 | bwd 1910.81 | opt 7.98 | 2446.98 ms

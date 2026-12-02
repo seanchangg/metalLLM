@@ -1,0 +1,10 @@
+iter 1 | loss 4.793 | 2361.36 ms
+__JADE_SCALAR|loss|1|4.8|0
+iter 2 | loss 3.9 | 2318.35 ms
+__JADE_SCALAR|loss|2|3.9|0
+iter 3 | loss 3.6 | 2298.50 ms
+__JADE_SCALAR|loss|3|3.6|0
+iter 4 | loss 3.5 | 2311.73 ms
+__JADE_SCALAR|loss|4|3.5|0
+iter 5 | loss 3.4 | 2304.16 ms
+__JADE_SCALAR|loss|5|3.4|0

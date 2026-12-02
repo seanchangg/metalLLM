@@ -728,6 +728,7 @@ struct Model {
         StepParams stepParams{(uint32_t)optCount};
         stepParams.lr_t = LR * std::sqrt(1.0f - std::pow(stepParams.beta2, stepCounter))
                              / (1.0f - std::pow(stepParams.beta1, stepCounter));
+        stepParams.eps_t = ADAM_EPS * std::sqrt(1.0f - std::pow(stepParams.beta2, stepCounter));
 
         MTL::CommandBuffer* commandBuffer = commandQueue->commandBuffer();
         for (size_t i = 0; i < optWeights.size(); ++i) {

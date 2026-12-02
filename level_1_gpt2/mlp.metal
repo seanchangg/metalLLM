@@ -12,7 +12,10 @@ struct mlpParams {
 
 constant uint TILE_M = 64;
 constant uint TILE_N = 64;
-constant uint N_EMBED = 384;
+#ifndef N_EMBED_CFG
+#define N_EMBED_CFG 384
+#endif
+constant uint N_EMBED = N_EMBED_CFG;
 constant uint MLP_HIDDEN = 4 * N_EMBED; //scale factor * n_embed. set at compile time cuz matmul descriptors need it
 
 kernel void mlpForwardOne(
@@ -99,6 +102,9 @@ kernel void mlpBackwardOne(
     uint global_row_start = TILE_M * gid.x; //gid.x -> row tile, gid.y -> col tile, same as computeQKV
     uint global_col_start = TILE_N * gid.y;
 
+	//downproj = p.N * p.S x p.N
+	//dZ = p.M x p.N 
+	//dV = p.M x p.N * p.S
     tensor<device bfloat, dextents<int32_t, 2>, tensor_inline> Dpt (downproj, dextents<int32_t, 2>{p.N, p.N*p.S});
     tensor<device bfloat, dextents<int32_t, 2>, tensor_inline> dVt (dV, dextents<int32_t, 2>{p.N*p.S, p.M});
     tensor<device bfloat, dextents<int32_t, 2>, tensor_inline> dZt (dZ, dextents<int32_t, 2>{p.N, p.M});
@@ -107,13 +113,13 @@ kernel void mlpBackwardOne(
         TILE_M,
         TILE_N,
         static_cast<int>(dynamic_extent),
-        false, true, false); //dZ @ Dp^T
+        false, true, false); //dZ @ Dp^T 
     
 
     matmul2d<desc_dv, execution_simdgroups<4>> dV_op;
-
+	
     auto mdZ = dZt.slice(0, global_row_start);
-    auto mDp = Dpt.slice(global_col_start, 0);
+    auto mDp = Dpt.slice(0, global_col_start);
     auto mdV = dVt.slice(global_col_start, global_row_start);
 
     dV_op.run(mdZ, mDp, mdV);

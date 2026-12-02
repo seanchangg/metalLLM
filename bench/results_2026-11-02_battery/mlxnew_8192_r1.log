@@ -1,0 +1,12 @@
+iter 1 | loss 4.8531 | fwd 161.39 | bwd 548.84 | opt 7.71 | 717.94 ms
+iter 2 | loss 3.9719 | fwd 153.22 | bwd 546.73 | opt 6.21 | 706.16 ms
+iter 3 | loss 4.8366 | fwd 153.32 | bwd 547.76 | opt 6.17 | 707.25 ms
+iter 4 | loss 5.4172 | fwd 153.34 | bwd 547.74 | opt 6.17 | 707.25 ms
+iter 5 | loss 4.7319 | fwd 153.38 | bwd 547.22 | opt 6.09 | 706.69 ms
+iter 6 | loss 3.8639 | fwd 153.53 | bwd 550.02 | opt 6.12 | 709.67 ms
+iter 7 | loss 4.7417 | fwd 153.53 | bwd 550.39 | opt 6.33 | 710.25 ms
+iter 8 | loss 4.6644 | fwd 153.72 | bwd 550.86 | opt 6.16 | 710.75 ms
+iter 9 | loss 4.6601 | fwd 153.61 | bwd 547.64 | opt 6.12 | 707.37 ms
+iter 10 | loss 4.6238 | fwd 153.76 | bwd 549.28 | opt 6.13 | 709.17 ms
+iter 11 | loss 4.2932 | fwd 153.84 | bwd 549.76 | opt 6.16 | 709.76 ms
+iter 12 | loss 4.0896 | fwd 154.15 | bwd 568.67 | opt 6.23 | 729.04 ms

@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <Accelerate/Accelerate.h>
 #include <chrono>
+#include <iomanip>
 #include <string>
 #include <fstream>
 #include <numeric>
@@ -102,7 +103,7 @@ struct StepParams {
     float lr_t = 0; //= lr * sqrt(1-beta2^t) / (1-beta1^t)
     const float one_minus_beta1 = 0.1f;; //1-beta1
     const float one_minus_beta2 = 0.001f; //1-beta2
-    const float eps = 1e-8;
+    float eps_t = 0; //= eps * sqrt(1-beta2^t)
 };
 
 struct EmbedParams {
@@ -124,13 +125,27 @@ struct mlpParams {
     uint S;
 };
 
+//BLOCK_SIZE/N_EMBED/MAX_ITERS are -D-overridable so the benchmark sweep can
+//rebuild across configs without editing this file. N_EMBED_CFG must match the
+//same constant in linear.metal and mlp.metal (CMake passes it to both).
+#ifndef BLOCK_SIZE_CFG
+#define BLOCK_SIZE_CFG 256
+#endif
+#ifndef N_EMBED_CFG
+#define N_EMBED_CFG 384
+#endif
+#ifndef MAX_ITERS_CFG
+#define MAX_ITERS_CFG 1000
+#endif
+
 static const float LR = 0.003f;
-static const int BLOCK_SIZE = 256;
-static const int N_EMBED = 384;
+static const float ADAM_EPS = 1e-8f;
+static const int BLOCK_SIZE = BLOCK_SIZE_CFG;
+static const int N_EMBED = N_EMBED_CFG;
 //HEAD_SIZE must be 64: attention.metal hardcodes it (HEAD_SIZE constant, the
 //64-wide matmul descriptors, and the dP-buffer reuse in flashAttentionBackward
 //all assume it). other values silently compute wrong attention.
-static const int N_HEADS = 6;
+static const int N_HEADS = N_EMBED_CFG / 64;
 static const int HEAD_SIZE = 64;
 static const int N_LAYERS = 6;
 static const int MLP_SCALE = 2;
@@ -638,6 +653,7 @@ struct MetalOptimStep {
         std::memcpy(mBuffer->contents(), m.data(), mBytes);
         std::memcpy(vBuffer->contents(), v.data(), vBytes);
         params.lr_t = LR * std::sqrt(1.0f-std::pow(params.beta2, t)) / (1.0f - std::pow(params.beta1, t));
+        params.eps_t = ADAM_EPS * std::sqrt(1.0f-std::pow(params.beta2, t));
 
         MTL::CommandBuffer* commandBuffer = commandQueue->commandBuffer();
         MTL::ComputeCommandEncoder* encoder = commandBuffer->computeCommandEncoder();
@@ -1718,6 +1734,9 @@ void addInto(Matrix<__bf16>& acc, const Matrix<__bf16>& other) {
 //Model depends on the structs and constants above, so it gets included here
 //rather than with the headers at the top
 #include "model.h"
+#ifdef PARITY_DUMP
+#include "parity/parity_dump.h"
+#endif
 
 int main() {
     if (HEAD_SIZE * N_HEADS != N_EMBED) {
@@ -1733,8 +1752,11 @@ int main() {
     ModelGrads grads(padded_vocab);
 
     Model model(BLOCK_SIZE, padded_vocab, N_EMBED, MLP_SCALE, HEAD_SIZE, weights, grads);
+#ifdef PARITY_DUMP
+    ParityDump parity(model);
+#endif
 
-    const int max_iters = 300;
+    const int max_iters = MAX_ITERS_CFG;
     for (int iter = 1; iter <= max_iters; ++iter) {
         auto t0 = std::chrono::high_resolution_clock::now();
         std::vector<uint32_t> x(BLOCK_SIZE, 0);
@@ -1743,14 +1765,22 @@ int main() {
         getBatch(data, x, y);
         
         float loss = model.forward(x, y, weights);
+#ifdef PARITY_DUMP
+        parity.afterForward(x, y.matrix);
+#endif
         model.backward(grads);
         model.step();
+#ifdef PARITY_DUMP
+        parity.afterStep(iter);
+#endif
         auto t1 = std::chrono::high_resolution_clock::now();
-        auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(t1 - t0).count();
-        std::cout << "iter " << iter << " | loss " << loss << " | " << ms << " ms" << std::endl;
+        double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+        std::cout << "iter " << iter << " | loss " << loss << " | "
+                  << std::fixed << std::setprecision(2) << ms << " ms"
+                  << std::defaultfloat << std::endl;
         // Jade telemetry: feeds the Loss chart + persistent run comparison
-        // (__FORGE_SCALAR|name|step|value|ts — swallowed from OUTPUT).
-        std::cout << "__FORGE_SCALAR|loss|" << iter << "|" << loss << "|0" << std::endl;
+        // (__JADE_SCALAR|name|step|value|ts — swallowed from OUTPUT).
+        std::cout << "__JADE_SCALAR|loss|" << iter << "|" << loss << "|0" << std::endl;
     }
     return 0;
 }

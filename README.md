@@ -11,7 +11,7 @@ Standard pre-LN decoder-only transformer:
 - Token embedding + learned positional embedding
 - N × blocks of: `LayerNorm → causal multi-head attention (FlashAttention) → residual add → LayerNorm → MLP (Linear → ReLU → Linear) → residual add`
 - Final LayerNorm → output projection to vocab → softmax cross-entropy loss
-- AdamW-style Adam with bias correction, mixed-precision (bf16 compute, fp32 master weights)
+- Adam with bias correction and no weight decay, the same update as `torch.optim.Adam`. Mixed precision: bf16 compute, fp32 master weights
 
 Default configuration (`main.cpp`):
 
@@ -57,7 +57,7 @@ The guiding rules that fell out of writing this:
 - **Attention input gradients (`computeGradDx`)** — `dX = dQ@Wqᵀ + dK@Wkᵀ + dV@Wvᵀ` runs as three `multiply_accumulate` matmuls into the same output tile in one kernel, instead of three dispatches plus two adds. `computeGradDw` does the same for the three weight gradients.
 - **Loss (`lossForward` / `lossBackward`)** — softmax and cross-entropy are fused through the logsumexp trick: forward caches one `lse` scalar per row, backward reconstructs probabilities from logits + `lse`, so the full softmax output is never stored.
 - **Linear backward (`linearBackward`)** — dX and dW share one kernel: every threadgroup computes its row-tile of dX, then the dW column tiles (there are `vocab/64` of them, more than there are threadgroups) are strided across threadgroups so each tile is reduced exactly once over the full X/dZ.
-- **Optimizer (`step()`)** — all parameters live in one flat fp32 master buffer, so Adam is a single `MetalStep` dispatch (float4/bfloat4 vectorized, 16 elements per thread, 16 384 per threadgroup) rather than one dispatch per tensor. Per-parameter `gather` (grad → flat bf16) and `scatter` (fp32 master → bf16 weight buffers) kernels bracket it inside the same command buffer.
+- **Optimizer (`step()`)** — all parameters live in one flat fp32 master buffer, so Adam is a single `MetalStep` dispatch (float4/bfloat4 vectorized, 16 elements per thread, 16 384 per threadgroup) rather than one dispatch per tensor. Per-parameter `gather` (grad → flat bf16) and `scatter` (fp32 master → bf16 weight buffers) kernels bracket it inside the same command buffer. The kernel computes `lr_t * m / (sqrt(v) + eps_t)`. The host sets `lr_t = lr * sqrt(1-β2^t) / (1-β1^t)` and `eps_t = eps * sqrt(1-β2^t)` for each step, which gives the PyTorch update `lr/(1-β1^t) * m / (sqrt(v̂) + eps)` without a bias-correction pass on the GPU.
 - **The whole pass, at the command-buffer level** — forward is *one* command buffer, backward is *one* command buffer. The `residualAdd` and `castFloatToBfloat` glue kernels in `elementwise.metal` exist precisely so residual adds and the float→bfloat handoff (between attention backward and ln1 backward) never bounce through the CPU and split the pass into multiple submissions.
 
 ### Deliberately unfused
@@ -74,7 +74,45 @@ The guiding rules that fell out of writing this:
 - **bf16** for weights, activations, and most gradients — halves bandwidth on what is largely a bandwidth-bound workload.
 - **fp32 accumulation everywhere it matters**: the matmul2d accumulators, the attention output accumulator and softmax row statistics, logsumexp, LayerNorm mean/variance, and the loss.
 - **fp32 atomic accumulators** for gradients that are scattered into concurrently: embedding table, LayerNorm dγ/dβ, attention dQ (and dQw — `matmul2d` requires a float destination when mixing a float operand with bfloat). There are no bf16 atomics on Metal, and these sums are exactly where bf16 accumulation would lose gradient signal. A `castFloatToBfloat` kernel converts back into the bf16 stream on-GPU.
-- **fp32 master weights** in the Adam step (classic mixed-precision recipe): Adam updates the flat fp32 master copy, then `scatterWeight` re-quantizes to the bf16 buffers the next forward reads. Momentum/variance are stored bf16.
+- **fp32 master weights** in the Adam step (classic mixed-precision recipe): Adam updates the flat fp32 master copy, then `scatterWeight` re-quantizes to the bf16 buffers the next forward reads. Momentum/variance are stored bf16. The measured cost of this storage is 0.7% of the weight update after 100 steps (see [Correctness](#correctness-parity-with-pytorch)).
+
+## Correctness: parity with PyTorch
+
+`parity/` holds a numeric test against PyTorch. A build with `-DPARITY_DUMP=ON` writes the initial weights, each batch, each per-row loss, each gradient buffer that `MetalStep` read, and the Adam state at steps 1, 10, and 100. `parity/parity_torch.py` gives PyTorch the same weights and the same batches. The reference is fp32 autograd on the CPU.
+
+```sh
+cmake -S . -B parity/build -DCMAKE_BUILD_TYPE=Release -DPARITY_DUMP=ON -DMAX_ITERS=100
+cmake --build parity/build && cp drake_lyrics.txt parity/build/
+mkdir -p /tmp/parity_out && (cd parity/build && PARITY_DIR=/tmp/parity_out ./metalLLM)
+python3 parity/parity_torch.py /tmp/parity_out --verbose   # a dump of 100 steps uses 1.5 GB
+```
+
+Results at the default config (256 × 384, PyTorch 2.9.1, measured 2026-12-01, full report in `parity/results_2026-12-01c/project_fixed.txt`):
+
+| Check | Result |
+|---|---|
+| Loss at step 1 | 5.157403 against 5.157174 for PyTorch (difference 2.3e-4) |
+| Gradient of all 65 tensors at step 1 | cosine 0.9998, relative error 2.0% |
+| Gradient, tensor by tensor | relative error 0.2% (final LayerNorm, output projection) to 6.6% (`qw`, `kw` of block 0). The error increases with depth |
+| `MetalStep` against `torch.optim.Adam` fp32, same gradients | relative error of the weight change: 0.001% at step 1, 0.2% at step 10, 0.7% at step 100 |
+| Loss in a free run, steps 5 and 10 | 3.2983 and 3.4830 against 3.2982 and 3.4829 for PyTorch fp32 |
+| Weight change in a free run against PyTorch fp32 | cosine 0.981 at step 1, 0.987 at step 10 |
+
+How to read these numbers:
+
+- **The yardstick for the gradient is 0.17%.** That is the error of the fp32 reference gradient after it is rounded to bf16. The remaining error comes from bf16 activations and bf16 intermediate gradients in the backward pass.
+- **The yardstick for the free run is PyTorch in bf16.** A PyTorch run with bf16 weights on MPS gets a weight-change cosine of 0.982 and 0.987 against PyTorch fp32. metalLLM is as near to PyTorch fp32 as PyTorch bf16 is.
+- **Step 100 of a free run does not show accuracy.** A PyTorch fp64 run has a cosine of only 0.77 against the fp32 run at step 100, because training at this learning rate is chaotic. Compare free runs at steps 1 and 10.
+- **The bf16 second moment is too large.** The stored `v` is 6% higher (median) than the fp32 value at step 100, because small decays round away. This is the cause of the 0.7% in the table.
+
+The test found two defects, and the two are fixed (2026-12-01):
+
+- `mlpBackwardOne` sliced columns of `Dp` where the transposed `matmul2d` needs rows. `dV` was wrong, thus the gradients of `mlp_up`, of the second LayerNorm, and of all tensors below the last block were wrong (cosine 0.72 for all tensors). The loss still decreased, which hid the defect.
+- `MetalStep` divided by `sqrt(v + eps)`. For the gradients of this model, `eps` was the larger term for approximately 80% of the elements, and the update at step 1 was 0.47 to 0.49 times the PyTorch update.
+
+Neither fix changed the time for each iteration.
+
+Limits: the test covers one config, one seed, and 100 steps. It does not cover other values of `BLOCK_SIZE` and `N_EMBED`, validation loss, or text samples.
 
 ## Execution / memory model
 
@@ -115,13 +153,14 @@ iter 42 | loss 2.13 | 12.85 ms
 
 ### Performance
 
-Benchmarked on an M4 MacBook Air (16 GB, macOS 26.3) against two architecturally identical twins: **Apple's MLX** (0.32.0) and **PyTorch on MPS** (2.9.1), each in eager and compiled modes. Both twins match this implementation exactly — char vocab padded to a multiple of 64, learned positional embeddings, 6 pre-LN blocks (causal MHA with head_size 64, 2× ReLU MLP, no biases anywhere), final LN + untied output projection, batch = 1 sequence, Adam(3e-3, 0.9/0.999, 1e-8), bf16. They are included as [`bench_mlx.py`](bench_mlx.py) and [`bench_torch.py`](bench_torch.py) — run from a directory containing `drake_lyrics.txt`:
+Benchmarked on an M4 MacBook Air (16 GB, macOS 26.3) against two architecturally identical twins: **Apple's MLX** (0.32.0) and **PyTorch on MPS** (2.9.1), each in eager and compiled modes. Both twins match this implementation in architecture and hyperparameters — char vocab padded to a multiple of 64, learned positional embeddings, 6 pre-LN blocks (causal MHA with head_size 64, 2× ReLU MLP, no biases anywhere), final LN + untied output projection, batch = 1 sequence, Adam(3e-3, 0.9/0.999, 1e-8), bf16. The twins do not share the weight initialization or the batches of metalLLM, and they keep the weights and the Adam state in bf16 with no fp32 master copy. The timing tables use these twins; the numeric comparison is in [Correctness](#correctness-parity-with-pytorch). They are included as [`bench_mlx.py`](bench_mlx.py) and [`bench_torch.py`](bench_torch.py) — run from a directory containing `drake_lyrics.txt`:
 
 ```sh
 python3 bench_mlx.py   256 384            # BLOCK_SIZE N_EMBED, eager
 python3 bench_mlx.py   256 384 compile    # with mx.compile
 python3 bench_torch.py 256 384            # eager
 python3 bench_torch.py 256 384 compile    # with torch.compile
+python3 bench_torch.py 256 384 fused      # eager, torch.optim.Adam(fused=True)
 ```
 
 metalLLM needs no separate harness — the training loop already prints per-iter times. Set the dims at configure time (they reach `main.cpp` *and* the shaders from one variable, see the note below):
@@ -148,6 +187,18 @@ Times are the **median** full training iteration (forward + backward + Adam step
 Neither compiler helps. `mx.compile` is slower than MLX eager in 5 of 6 configs, and `torch.compile` (Inductor's experimental MPS backend) is slower than PyTorch eager in 4 of 6. At these sizes the tuned library kernels that eager mode dispatches beat the generated ones, and there is not enough per-op overhead left to fuse away to pay for it.
 
 **Caveats.** At these sizes all implementations are substantially launch-bound, which is why times don't scale linearly with dimensions. More importantly, the two *compiled* columns are much less reproducible than the rest: round-to-round spread reached 110% for MLX compiled and 49% for PyTorch compiled, versus ≤8% for metalLLM and MLX eager. This is thermal, not warmup — the runs are flat from iteration 1 at whichever level they land on, and a run's speed depends on how hot the chip already was when it started (`torch.compile` at 64 × 256 ramps 10.5 → 22 ms within a single round and stays there). The compiled paths draw enough sustained GPU load to throttle a fanless Air. Treat the two eager columns as measured and the compiled ones as indicative. On least-throttled numbers (best of the 3 rounds) the ordering is unchanged: metalLLM 3.0–6.4 ms, MLX eager 3.4–6.6 ms, PyTorch eager 10.2–16.2 ms.
+
+**The PyTorch columns use the default Adam.** In PyTorch 2.9.1 the default on MPS is a chain of approximately nine ops for each parameter tensor. `fused=True` is not the default. Measured on 2026-12-01 at 256 × 384 on AC power (three rotated rounds, median of iterations 11 to 100):
+
+| Variant | Forward | Backward | Optimizer | Total |
+|---|---|---|---|---|
+| metalLLM | | | | 10.3 to 10.4 ms |
+| PyTorch eager, default Adam | 5.0 ms | 5.4 ms | 4.8 ms | 15.1 to 15.2 ms |
+| PyTorch eager, `fused=True` | 5.2 or 7.0 ms | 5.7 to 7.9 ms | 1.9 to 2.3 ms | 12.9 ms (one round), 16.8 to 17.1 ms (two rounds) |
+
+The fused optimizer phase of PyTorch is as fast as the Adam phase of metalLLM (2.2 ms of GPU time). The total of a fused run is at one of two levels, and the cause of the slower forward and backward phases is not known. Thus the optimizer is an advantage against the default PyTorch path only.
+
+**The tables above are from before 2026-12-01.** They came from the kernels before the two fixes in [Correctness](#correctness-parity-with-pytorch). The fixes did not change the iteration time (10.33 to 10.36 ms before the `mlpBackwardOne` fix, 10.39 to 10.43 ms after, same session). Loss values from before that date came from the wrong MLP gradient.
 
 Power source matters for the same reason: on battery, macOS drops GPU clocks and the Metal loop — nearly all GPU work — slows up to ~2× while PyTorch's CPU-dispatch-heavy loop barely changes, enough to flip the closest configs. Benchmark plugged in.
 
@@ -176,7 +227,8 @@ Note for non-default dims: `N_EMBED` is compiled into the shaders as well as `ma
 
 - `model.h` — the whole host-side model: buffer allocation, pipeline setup, and the `forward()` / `backward()` / `step()` encoders. Depends on structs in `main.cpp`, so it's included after them.
 - `main.cpp` — kernel param structs, weight init (GPT-2-style: 0.02 std, residual projections scaled by 1/√(2·N_LAYERS)), char tokenizer plumbing, training loop.
-- `bench_torch.py`, `bench_mlx.py` — the architecturally identical PyTorch and MLX models used for the benchmark table above. Both take `BLOCK_SIZE N_EMBED [compile]` and print in the same per-iter format as the training loop.
+- `bench_torch.py`, `bench_mlx.py` — the architecturally identical PyTorch and MLX models used for the benchmark table above. Both take `BLOCK_SIZE N_EMBED [compile]` and print in the same per-iter format as the training loop. `bench_torch.py` also accepts `onesync`, `fused`, and `fused_onesync`.
+- `parity/` — the numeric test against PyTorch: `parity_dump.h` (the dump, compiled only with `-DPARITY_DUMP=ON`), `parity_torch.py` (the comparison), `RESULTS_2026-12-01.md` and the `results_*` folders (reports and logs).
 - `apple-fb-repro/` — a self-contained repro filed with Apple Feedback: `flashAttentionForward` is miscompiled by the Metal compiler at default optimization (row 0 of a causal head must equal V row 0; it doesn't) but passes when the metallib is compiled with `-O0`.
 
 ## References

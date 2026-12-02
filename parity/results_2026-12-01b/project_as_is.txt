@@ -1,0 +1,124 @@
+dump: dump_cur
+config: BLOCK_SIZE 256, N_EMBED 384, vocab 128, 6 layers, 7284480 parameters, 100 steps, torch 2.9.1
+
+== Part A. One step: loss and gradients (reference: PyTorch fp32 autograd, CPU) ==
+loss      metalLLM 5.157403   PyTorch 5.157174   difference 2.29e-04   largest per-row difference 7.23e-03
+gradient  all tensors: relative error 0.8646, cosine 0.589226
+          yardstick: the reference gradient rounded to bf16 has relative error 0.0017
+
+tensor kind   worst rel err  lowest cosine  |grad| ratio   (worst over the 6 layers)
+  embed            rel 1.2979  cos -0.014074  ratio 0.8135
+  pos              rel 1.2640  cos -0.000317  ratio 0.7728
+  b0.ln1_gamma     rel 1.3240  cos 0.017071  ratio 0.8849
+  b0.ln1_beta      rel 1.3235  cos -0.041686  ratio 0.8264
+  b0.qw            rel 1.2294  cos 0.045961  ratio 0.7627
+  b0.kw            rel 1.2287  cos 0.044598  ratio 0.7600
+  b0.vw            rel 1.2684  cos 0.025037  ratio 0.8058
+  b0.proj          rel 1.2478  cos 0.047220  ratio 0.7951
+  b0.ln2_gamma     rel 1.1827  cos 0.105533  ratio 0.7458
+  b0.ln2_beta      rel 1.2946  cos -0.018705  ratio 0.8037
+  b0.mlp_up        rel 1.2692  cos -0.014427  ratio 0.7673
+  b0.mlp_down      rel 1.0207  cos 0.390709  ratio 0.8317
+  b1.ln1_gamma     rel 1.0881  cos 0.257733  ratio 0.7582
+  b1.ln1_beta      rel 1.0301  cos 0.362267  ratio 0.8008
+  b1.qw            rel 1.0356  cos 0.290861  ratio 0.6871
+  b1.kw            rel 1.0439  cos 0.269565  ratio 0.6725
+  b1.vw            rel 1.0285  cos 0.393022  ratio 0.8537
+  b1.proj          rel 1.0278  cos 0.385830  ratio 0.8389
+  b1.ln2_gamma     rel 1.3322  cos -0.129363  ratio 0.7603
+  b1.ln2_beta      rel 1.2837  cos -0.087034  ratio 0.7225
+  b1.mlp_up        rel 1.2769  cos -0.033541  ratio 0.7612
+  b1.mlp_down      rel 0.8437  cos 0.614874  ratio 0.9147
+  b2.ln1_gamma     rel 0.8932  cos 0.576114  ratio 0.9363
+  b2.ln1_beta      rel 0.8490  cos 0.624696  ratio 0.9579
+  b2.qw            rel 0.7381  cos 0.680154  ratio 0.7659
+  b2.kw            rel 0.7462  cos 0.666836  ratio 0.7047
+  b2.vw            rel 0.8804  cos 0.591568  ratio 0.9451
+  b2.proj          rel 0.8461  cos 0.613711  ratio 0.9178
+  b2.ln2_gamma     rel 1.2392  cos 0.065455  ratio 0.8002
+  b2.ln2_beta      rel 1.2994  cos 0.024003  ratio 0.8541
+  b2.mlp_up        rel 1.3227  cos 0.009961  ratio 0.8758
+  b2.mlp_down      rel 0.7084  cos 0.737483  ratio 0.9511
+  b3.ln1_gamma     rel 0.5982  cos 0.804918  ratio 0.8808
+  b3.ln1_beta      rel 0.5988  cos 0.804934  ratio 0.8853
+  b3.qw            rel 0.6293  cos 0.794700  ratio 0.6289
+  b3.kw            rel 0.6102  cos 0.812093  ratio 0.6335
+  b3.vw            rel 0.6615  cos 0.765439  ratio 0.9188
+  b3.proj          rel 0.7107  cos 0.730988  ratio 0.9294
+  b3.ln2_gamma     rel 1.2822  cos 0.024795  ratio 0.8277
+  b3.ln2_beta      rel 1.2525  cos 0.042036  ratio 0.7973
+  b3.mlp_up        rel 1.2461  cos 0.033163  ratio 0.7774
+  b3.mlp_down      rel 0.5949  cos 0.814344  ratio 0.9451
+  b4.ln1_gamma     rel 0.5721  cos 0.824782  ratio 0.9120
+  b4.ln1_beta      rel 0.5738  cos 0.822239  ratio 0.8951
+  b4.qw            rel 0.5887  cos 0.818067  ratio 0.9439
+  b4.kw            rel 0.6067  cos 0.805014  ratio 0.9320
+  b4.vw            rel 0.5939  cos 0.814107  ratio 0.9384
+  b4.proj          rel 0.5953  cos 0.816476  ratio 0.9615
+  b4.ln2_gamma     rel 1.2387  cos 0.013189  ratio 0.7444
+  b4.ln2_beta      rel 1.3672  cos -0.025642  ratio 0.9070
+  b4.mlp_up        rel 1.2956  cos 0.035281  ratio 0.8599
+  b4.mlp_down      rel 0.4431  cos 0.899436  ratio 0.9723
+  b5.ln1_gamma     rel 0.4252  cos 0.905096  ratio 0.9070
+  b5.ln1_beta      rel 0.4493  cos 0.893929  ratio 0.9251
+  b5.qw            rel 0.4834  cos 0.880446  ratio 0.9744
+  b5.kw            rel 0.4892  cos 0.876993  ratio 0.9690
+  b5.vw            rel 0.4522  cos 0.894815  ratio 0.9668
+  b5.proj          rel 0.4331  cos 0.903551  ratio 0.9664
+  b5.ln2_gamma     rel 1.2279  cos 0.132992  ratio 0.8579
+  b5.ln2_beta      rel 1.2910  cos -0.006828  ratio 0.8097
+  b5.mlp_up        rel 1.3136  cos -0.017156  ratio 0.8348
+  b5.mlp_down      rel 0.0031  cos 0.999995  ratio 0.9996
+  lnf_gamma        rel 0.0029  cos 0.999996  ratio 0.9997
+  lnf_beta         rel 0.0019  cos 0.999998  ratio 0.9993
+  out_proj         rel 0.0030  cos 0.999996  ratio 0.9996
+embed                1.2979      -0.014074        0.8135
+pos                  1.2640      -0.000317        0.7728
+ln1_gamma            1.3240       0.017071        0.8849
+ln1_beta             1.3235      -0.041686        0.8264
+qw                   1.2294       0.045961        0.7627
+kw                   1.2287       0.044598        0.7600
+vw                   1.2684       0.025037        0.8058
+proj                 1.2478       0.047220        0.7951
+ln2_gamma            1.3322      -0.129363        0.7603
+ln2_beta             1.3672      -0.087034        0.9070
+mlp_up               1.3227      -0.033541        0.8758
+mlp_down             1.0207       0.390709        0.8317
+lnf_gamma            0.0029       0.999996        0.9997
+lnf_beta             0.0019       0.999998        0.9993
+out_proj             0.0030       0.999996        0.9996
+
+== Part B. The Adam step alone: metalLLM's gradients replayed through each optimizer ==
+float -> bfloat store on the GPU: m after step 1 equals the nearest-even model on 100.000% of elements (the other model: 60.866%)
+
+error of metalLLM's weight change (master - initial) against each model, as ||difference|| / ||model change||
+ step    torch.optim.Adam fp32   MetalStep source, fp32 m,v   MetalStep source, bf16 m,v
+    1                  0.00001                      0.00000                      0.00000
+   10                  0.00225                      0.00225                      0.00028
+  100                  0.00716                      0.00716                      0.00070
+step 1: metalLLM's weight change is 1.0000 times the size of PyTorch's (median |g| 3.87e-04)
+
+the second moment v: metalLLM's stored bf16 value divided by the fp32 value from the same gradients
+ step  median ratio   10th pct   90th pct   equal to bf16 model
+    1        0.9998     0.9977     1.0021               100.00%
+   10        1.0072     0.9999     1.0104               100.00%
+  100        1.0723     1.0047     1.1030                99.99%
+
+== Part C. 100 free steps from the same weights on the same batches ==
+loss per step
+ step          metalLLM      PyTorch fp32      PyTorch fp64  PyTorch bf16 MPS
+    1            5.1574            5.1572            5.1572            5.1568
+    2            3.9413            3.9438            3.9439            3.9440
+    5            3.2805            3.2982            3.2982            3.2959
+   10            3.4953            3.4829            3.4829            3.4806
+   20            3.5376            3.5177            3.5177            3.5179
+   50            3.1819            3.2019            3.1827            3.1867
+  100            2.9526            2.9955            3.0027            2.9835
+last 20 mean    2.8665            2.8924            2.8952            2.8956
+mean |loss - PyTorch fp32 loss| over all steps: metalLLM 0.0334, PyTorch fp64 0.0157, PyTorch bf16 MPS 0.0174
+
+weight change (weights - initial) against the PyTorch fp32 run
+ step           metalLLM rel err    cosine       PyTorch fp64 rel err    cosine   PyTorch bf16 MPS rel err    cosine
+    1                     1.1408   0.34924                     0.0002   1.00000                     0.1907   0.98175
+   10                     1.1351   0.35532                     0.0016   1.00000                     0.1593   0.98727
+  100                     1.2414   0.21966                     0.6835   0.76826                     0.7452   0.71838

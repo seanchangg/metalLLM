@@ -453,5 +453,3 @@ kernel void projBackwarddX (
     auto mdZ = dZt.slice(0, global_row_start);
     dX_op.run(mdZ, mW, mdAttn);
 }
-
-

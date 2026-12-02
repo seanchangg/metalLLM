@@ -7,7 +7,7 @@ struct StepParams {
     const float lr_t; //= lr * sqrt(1-beta2^t) / (1-beta1^t)
     const float one_minus_beta1; //1-beta1
     const float one_minus_beta2; //1-beta2
-    const float eps;
+    const float eps_t; //= eps * sqrt(1-beta2^t). with lr_t this is PyTorch's lr/(1-beta1^t) * m / (sqrt(v_hat) + eps)
 };
 
 kernel void MetalStep (
@@ -35,7 +35,7 @@ kernel void MetalStep (
         float4 pi = params4[idx];
         vi = metal::fma(float4(p.beta2), vi, p.one_minus_beta2 * (gi * gi));
         mi = metal::fma(float4(p.beta1), mi, p.one_minus_beta1 * gi);
-        float4 update = p.lr_t * mi * metal::rsqrt(vi + p.eps);
+        float4 update = p.lr_t * mi / (metal::sqrt(vi) + p.eps_t);
         v[idx] = bfloat4(vi);
         m[idx] = bfloat4(mi);
         params4[idx] = pi - update;

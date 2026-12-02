@@ -1,0 +1,200 @@
+iter 1 | loss 5.1574 | 40.56 ms
+__JADE_SCALAR|loss|1|5.2|0
+iter 2 | loss 4 | 15.49 ms
+__JADE_SCALAR|loss|2|4|0
+iter 3 | loss 3.4 | 14.72 ms
+__JADE_SCALAR|loss|3|3.4|0
+iter 4 | loss 3.5 | 14.18 ms
+__JADE_SCALAR|loss|4|3.5|0
+iter 5 | loss 3.3 | 14.43 ms
+__JADE_SCALAR|loss|5|3.3|0
+iter 6 | loss 3.2 | 14.69 ms
+__JADE_SCALAR|loss|6|3.2|0
+iter 7 | loss 3.3 | 14.41 ms
+__JADE_SCALAR|loss|7|3.3|0
+iter 8 | loss 3.2 | 14.01 ms
+__JADE_SCALAR|loss|8|3.2|0
+iter 9 | loss 3.4 | 14.15 ms
+__JADE_SCALAR|loss|9|3.4|0
+iter 10 | loss 3.5 | 13.92 ms
+__JADE_SCALAR|loss|10|3.5|0
+iter 11 | loss 3.4 | 14.08 ms
+__JADE_SCALAR|loss|11|3.4|0
+iter 12 | loss 3.3 | 13.85 ms
+__JADE_SCALAR|loss|12|3.3|0
+iter 13 | loss 3.5 | 14.04 ms
+__JADE_SCALAR|loss|13|3.5|0
+iter 14 | loss 3.3 | 13.90 ms
+__JADE_SCALAR|loss|14|3.3|0
+iter 15 | loss 3.4 | 13.30 ms
+__JADE_SCALAR|loss|15|3.4|0
+iter 16 | loss 3.6 | 12.85 ms
+__JADE_SCALAR|loss|16|3.6|0
+iter 17 | loss 3.3 | 11.18 ms
+__JADE_SCALAR|loss|17|3.3|0
+iter 18 | loss 3.2 | 10.91 ms
+__JADE_SCALAR|loss|18|3.2|0
+iter 19 | loss 3.3 | 10.36 ms
+__JADE_SCALAR|loss|19|3.3|0
+iter 20 | loss 3.6 | 10.15 ms
+__JADE_SCALAR|loss|20|3.6|0
+iter 21 | loss 3.4 | 10.39 ms
+__JADE_SCALAR|loss|21|3.4|0
+iter 22 | loss 3.4 | 10.17 ms
+__JADE_SCALAR|loss|22|3.4|0
+iter 23 | loss 3.4 | 10.17 ms
+__JADE_SCALAR|loss|23|3.4|0
+iter 24 | loss 4.4 | 10.23 ms
+__JADE_SCALAR|loss|24|4.4|0
+iter 25 | loss 3.2 | 10.15 ms
+__JADE_SCALAR|loss|25|3.2|0
+iter 26 | loss 3.3 | 10.15 ms
+__JADE_SCALAR|loss|26|3.3|0
+iter 27 | loss 3.5 | 10.16 ms
+__JADE_SCALAR|loss|27|3.5|0
+iter 28 | loss 3.4 | 10.24 ms
+__JADE_SCALAR|loss|28|3.4|0
+iter 29 | loss 3.5 | 10.23 ms
+__JADE_SCALAR|loss|29|3.5|0
+iter 30 | loss 3.3 | 10.41 ms
+__JADE_SCALAR|loss|30|3.3|0
+iter 31 | loss 3.7 | 10.23 ms
+__JADE_SCALAR|loss|31|3.7|0
+iter 32 | loss 3.7 | 10.09 ms
+__JADE_SCALAR|loss|32|3.7|0
+iter 33 | loss 3.2 | 10.10 ms
+__JADE_SCALAR|loss|33|3.2|0
+iter 34 | loss 3.2 | 10.29 ms
+__JADE_SCALAR|loss|34|3.2|0
+iter 35 | loss 3.3 | 10.16 ms
+__JADE_SCALAR|loss|35|3.3|0
+iter 36 | loss 3.4 | 10.20 ms
+__JADE_SCALAR|loss|36|3.4|0
+iter 37 | loss 3.6 | 10.37 ms
+__JADE_SCALAR|loss|37|3.6|0
+iter 38 | loss 3.5 | 10.16 ms
+__JADE_SCALAR|loss|38|3.5|0
+iter 39 | loss 3.3 | 10.11 ms
+__JADE_SCALAR|loss|39|3.3|0
+iter 40 | loss 3.3 | 10.20 ms
+__JADE_SCALAR|loss|40|3.3|0
+iter 41 | loss 3.4 | 10.17 ms
+__JADE_SCALAR|loss|41|3.4|0
+iter 42 | loss 3.4 | 10.17 ms
+__JADE_SCALAR|loss|42|3.4|0
+iter 43 | loss 3.3 | 10.12 ms
+__JADE_SCALAR|loss|43|3.3|0
+iter 44 | loss 3.7 | 10.16 ms
+__JADE_SCALAR|loss|44|3.7|0
+iter 45 | loss 3.4 | 10.21 ms
+__JADE_SCALAR|loss|45|3.4|0
+iter 46 | loss 3.3 | 10.26 ms
+__JADE_SCALAR|loss|46|3.3|0
+iter 47 | loss 3.3 | 10.29 ms
+__JADE_SCALAR|loss|47|3.3|0
+iter 48 | loss 3.4 | 10.18 ms
+__JADE_SCALAR|loss|48|3.4|0
+iter 49 | loss 3.3 | 10.15 ms
+__JADE_SCALAR|loss|49|3.3|0
+iter 50 | loss 3.4 | 10.17 ms
+__JADE_SCALAR|loss|50|3.4|0
+iter 51 | loss 3.3 | 10.13 ms
+__JADE_SCALAR|loss|51|3.3|0
+iter 52 | loss 3.5 | 10.11 ms
+__JADE_SCALAR|loss|52|3.5|0
+iter 53 | loss 3.4 | 10.11 ms
+__JADE_SCALAR|loss|53|3.4|0
+iter 54 | loss 3.2 | 10.17 ms
+__JADE_SCALAR|loss|54|3.2|0
+iter 55 | loss 3.6 | 10.06 ms
+__JADE_SCALAR|loss|55|3.6|0
+iter 56 | loss 3.2 | 10.21 ms
+__JADE_SCALAR|loss|56|3.2|0
+iter 57 | loss 3.3 | 10.14 ms
+__JADE_SCALAR|loss|57|3.3|0
+iter 58 | loss 3.2 | 10.17 ms
+__JADE_SCALAR|loss|58|3.2|0
+iter 59 | loss 3.3 | 10.16 ms
+__JADE_SCALAR|loss|59|3.3|0
+iter 60 | loss 3.1 | 10.11 ms
+__JADE_SCALAR|loss|60|3.1|0
+iter 61 | loss 3.4 | 10.16 ms
+__JADE_SCALAR|loss|61|3.4|0
+iter 62 | loss 3.2 | 10.17 ms
+__JADE_SCALAR|loss|62|3.2|0
+iter 63 | loss 3.2 | 10.20 ms
+__JADE_SCALAR|loss|63|3.2|0
+iter 64 | loss 3.2 | 10.20 ms
+__JADE_SCALAR|loss|64|3.2|0
+iter 65 | loss 3.2 | 10.14 ms
+__JADE_SCALAR|loss|65|3.2|0
+iter 66 | loss 3.4 | 10.21 ms
+__JADE_SCALAR|loss|66|3.4|0
+iter 67 | loss 3.3 | 10.19 ms
+__JADE_SCALAR|loss|67|3.3|0
+iter 68 | loss 3.1 | 10.09 ms
+__JADE_SCALAR|loss|68|3.1|0
+iter 69 | loss 3.3 | 10.13 ms
+__JADE_SCALAR|loss|69|3.3|0
+iter 70 | loss 3.1 | 10.17 ms
+__JADE_SCALAR|loss|70|3.1|0
+iter 71 | loss 3.3 | 10.10 ms
+__JADE_SCALAR|loss|71|3.3|0
+iter 72 | loss 3 | 10.19 ms
+__JADE_SCALAR|loss|72|3|0
+iter 73 | loss 3 | 10.26 ms
+__JADE_SCALAR|loss|73|3|0
+iter 74 | loss 3 | 10.35 ms
+__JADE_SCALAR|loss|74|3|0
+iter 75 | loss 3.1 | 10.16 ms
+__JADE_SCALAR|loss|75|3.1|0
+iter 76 | loss 3.2 | 10.58 ms
+__JADE_SCALAR|loss|76|3.2|0
+iter 77 | loss 2.9 | 10.39 ms
+__JADE_SCALAR|loss|77|2.9|0
+iter 78 | loss 3.1 | 10.14 ms
+__JADE_SCALAR|loss|78|3.1|0
+iter 79 | loss 2.8 | 10.13 ms
+__JADE_SCALAR|loss|79|2.8|0
+iter 80 | loss 3 | 10.76 ms
+__JADE_SCALAR|loss|80|3|0
+iter 81 | loss 3 | 10.85 ms
+__JADE_SCALAR|loss|81|3|0
+iter 82 | loss 3 | 10.34 ms
+__JADE_SCALAR|loss|82|3|0
+iter 83 | loss 3.2 | 10.13 ms
+__JADE_SCALAR|loss|83|3.2|0
+iter 84 | loss 3.2 | 10.09 ms
+__JADE_SCALAR|loss|84|3.2|0
+iter 85 | loss 3.1 | 10.09 ms
+__JADE_SCALAR|loss|85|3.1|0
+iter 86 | loss 3.2 | 10.16 ms
+__JADE_SCALAR|loss|86|3.2|0
+iter 87 | loss 2.9 | 10.19 ms
+__JADE_SCALAR|loss|87|2.9|0
+iter 88 | loss 3 | 10.11 ms
+__JADE_SCALAR|loss|88|3|0
+iter 89 | loss 2.8 | 10.13 ms
+__JADE_SCALAR|loss|89|2.8|0
+iter 90 | loss 3.1 | 10.14 ms
+__JADE_SCALAR|loss|90|3.1|0
+iter 91 | loss 2.8 | 10.09 ms
+__JADE_SCALAR|loss|91|2.8|0
+iter 92 | loss 3.2 | 10.26 ms
+__JADE_SCALAR|loss|92|3.2|0
+iter 93 | loss 2.8 | 10.13 ms
+__JADE_SCALAR|loss|93|2.8|0
+iter 94 | loss 2.9 | 10.17 ms
+__JADE_SCALAR|loss|94|2.9|0
+iter 95 | loss 2.8 | 10.12 ms
+__JADE_SCALAR|loss|95|2.8|0
+iter 96 | loss 2.8 | 10.35 ms
+__JADE_SCALAR|loss|96|2.8|0
+iter 97 | loss 2.8 | 10.20 ms
+__JADE_SCALAR|loss|97|2.8|0
+iter 98 | loss 2.9 | 10.15 ms
+__JADE_SCALAR|loss|98|2.9|0
+iter 99 | loss 3 | 10.29 ms
+__JADE_SCALAR|loss|99|3|0
+iter 100 | loss 3.1 | 10.23 ms
+__JADE_SCALAR|loss|100|3.1|0
